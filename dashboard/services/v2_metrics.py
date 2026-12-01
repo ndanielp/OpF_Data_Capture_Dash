@@ -609,3 +609,70 @@ def ecosystem_by_group(values: pd.Series, group_of: dict[str, str]) -> list[dict
         v = float(values[[u for u in values.index if group_of.get(u, "outros") == g]].sum())
         out.append({"group": g, "value": v, "share": v / total if total else None})
     return out
+
+
+# ── Crescimento base 100 (feature 020; specs/020-evolucao-base100/research.md) ─────────
+
+# Instituição avulsa abaixo do piso na data-base não tem índice (base minúscula dá índice sem sentido).
+# PJ tem volumes ~20× menores que PF: com 30 mil, até Itaú e Bradesco ficavam de fora em datas antigas.
+BASE100_FLOOR: dict[str, int] = {"unique_pf": 30_000, "unique_pj": 1_000, "active": 30_000, "api": 30_000}
+BASE100_MAX_INSTITUTIONS = 5
+BASE100_DEFAULT_MONTHS = 12
+
+
+def base100(metric: str, base: str | None, mode: str, picks: list[str]) -> dict:
+    """Índice base 100 por grupo e por instituição. ValueError com a mensagem para o usuário
+    quando `base` não serve. Valor mensal = último valor de cada receptor no mês (como a aba);
+    chamadas de API em 30 dias."""
+    raw = load_metric(metric)
+    if raw.empty:
+        return {"points": [], "base": None, "last": None, "groups": [], "institutions": []}
+    vals = flow_30d(raw) if metric == "api" else raw
+    mat = by_point(vals, raw.index.min(), raw.index.max(), "month")
+    points = list(mat.index)
+    last = len(points) - 1
+    if base is None:
+        b = max(0, last - BASE100_DEFAULT_MONTHS)
+    elif base in points[:last]:
+        b = points.index(base)
+    else:
+        raise ValueError("'base' precisa ser um mês da base anterior ao último (" + points[-1] + ").")
+
+    inst = institutions().set_index("uuid")
+    group_of, short_of = inst["group"].to_dict(), inst["short"].to_dict()
+    present = set(mat.columns[mat.iloc[b] > 0])
+
+    def index_of(s: pd.Series) -> list:
+        v0 = s.iloc[b]
+        return [None if i < b or pd.isna(x) or not v0 or pd.isna(v0) else float(x) / float(v0) * 100
+                for i, x in enumerate(s)]
+
+    def num(x) -> float | None:
+        return None if pd.isna(x) else float(x)
+
+    groups = []
+    for key in ("eco",) + tuple(GROUP_LABELS_V2):
+        members = [u for u in mat.columns if key == "eco" or group_of.get(u, "outros") == key]
+        if mode == "cohort":
+            members = [u for u in members if u in present]
+        s = mat[members].sum(axis=1, min_count=1) if members else pd.Series(float("nan"), index=mat.index)
+        row_b, row_l = mat[members].iloc[b] if members else pd.Series(dtype=float), mat[members].iloc[last] if members else pd.Series(dtype=float)
+        groups.append({
+            "key": key, "label": "Ecossistema" if key == "eco" else GROUP_LABELS_V2[key],
+            "values": [num(x) for x in s], "index": index_of(s),
+            "base_value": num(s.iloc[b]), "last_value": num(s.iloc[last]),
+            "n_base": int((row_b > 0).sum()), "n_last": int((row_l > 0).sum()),
+        })
+
+    out_inst = []
+    for u in dict.fromkeys(picks):
+        if u not in mat.columns:
+            continue
+        s = mat[u]
+        below = not (num(s.iloc[b]) or 0) >= BASE100_FLOOR[metric]
+        out_inst.append({
+            "uuid": u, "name": short_of.get(u, u), "group": group_of.get(u, "outros"),
+            "values": [num(x) for x in s], "index": [None] * len(points) if below else index_of(s),
+            "base_value": num(s.iloc[b]), "last_value": num(s.iloc[last]), "below_floor": below,
+        })
+    return {"points": points, "base": points[b], "last": points[last], "groups": groups, "institutions": out_inst}
