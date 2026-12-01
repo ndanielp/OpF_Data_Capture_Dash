@@ -26,7 +26,24 @@
   .ev-pace .ev-pace-head { font-size: var(--text-caption); font-weight: 600; color: var(--text-2); padding: var(--sp-2) 0 var(--sp-1); }
   .ev-name { font-weight: 600; color: inherit; text-decoration: none; }
   a.ev-name:hover { text-decoration: underline; }
+  /* Crescimento base 100 (feature 020) */
+  .b100-controls { display: flex; gap: var(--sp-4) var(--sp-6); flex-wrap: wrap; align-items: flex-end; }
+  .b100-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); gap: var(--sp-6); align-items: start; }
+  .b100-chart { position: relative; height: 340px; }
+  /* Coluna flexível: no slide o gráfico ocupa a altura que sobrar na célula (sem isso ele sai com altura zero). Classe, não id: o slide tira o id da célula. */
+  .b100-chartwrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .b100-row { display: grid; grid-template-columns: minmax(100px, 1fr) 80px 80px 52px 64px; gap: var(--sp-2h); align-items: center;
+              min-height: 38px; border-bottom: 1px solid var(--divider); font-size: var(--text-small); }
+  .b100-row.head { min-height: 28px; font-size: var(--text-caption); font-weight: 600; color: var(--text-2); }
+  .b100-row .r { text-align: right; white-space: nowrap; }
+  .b100-key { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; min-width: 0; }
+  .b100-key i { display: inline-block; width: 16px; height: 0; border-top-width: 3px; flex-shrink: 0; }
+  .b100-chip[aria-pressed="false"] { opacity: 1; color: var(--text-2); text-decoration: line-through; border-style: dashed; }
+  @media (max-width: 960px) { .b100-body { grid-template-columns: 1fr; } }
   @media (max-width: 720px) {
+    .b100-chart { height: 300px; }
+    .b100-row { grid-template-columns: minmax(0, 1fr) 68px 68px 48px; }
+    .b100-row > :nth-child(5) { display: none; }
     .ev-div li { grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1fr) 96px; gap: var(--sp-1h); font-size: var(--text-caption); }
     .ev-pace li, .ev-pace .ev-pace-head { grid-template-columns: minmax(0, 1fr) 52px 60px 100px; gap: var(--sp-1h); font-size: var(--text-small); }
     .ev-chart { height: 320px; }
@@ -39,6 +56,7 @@
 <main class="v2-main">
   <section class="v2-filterbar" id="filterbar" aria-label="Filtros"></section>
   <div class="v2-title" id="title"></div>
+  <article class="v2-card" id="card-b100"></article>
   <div class="v2-grid v2-grid-2" id="answers"></div>
   <article class="v2-card" id="card-lines"></article>
   <div class="v2-grid v2-grid-rank">
@@ -80,6 +98,14 @@
     transmitters: Array.isArray(f0.evo_tx) ? f0.evo_tx.slice(0, MAX_LINES) : [],
     add: f0.evo_add || null,
   };
+  // Crescimento base 100 (feature 020): estado próprio do bloco, guardado em opf:v2:filters.
+  const b100 = {
+    base: typeof f0.b100_base === 'string' ? f0.b100_base : null,
+    mode: f0.b100_mode === 'cohort' ? 'cohort' : 'all',
+    off: Array.isArray(f0.b100_off) ? f0.b100_off : [],
+    inst: Array.isArray(f0.b100_inst) ? f0.b100_inst.slice(0, 5) : [],
+  };
+  let bd = null, bchart = null, b100Config = null;
   if (st.add) V2.setFilters({ evo_add: null });
   let d = null, chart = null;
 
@@ -186,6 +212,7 @@
     if (st.metric !== 'active') st.by = 'receptor';
     save();
     renderFilterbar();
+    loadB100();
     document.querySelectorAll('.v2-card').forEach(c => V2.setLoading(c, true));
     try {
       d = await V2.fetchJSON(url());
@@ -398,6 +425,191 @@
         (d.filters_label ? ' (' + V2.esc(d.filters_label) + ')' : '') + ' com 6 meses de dados · valor de fim de mês</span></div>';
   }
 
+
+  // ── Crescimento base 100 (feature 020; specs/020-evolucao-base100) ───────
+  const B100_LABEL = { eco: 'Ecossistema' };
+  const monthLong = ym => { const t = V2.fmtMonth(ym); return t; };
+  const b100Color = key => key === 'eco' ? css('--text') : V2.groupColor(key);
+  function saveB100() { V2.setFilters({ b100_base: b100.base, b100_mode: b100.mode, b100_off: b100.off, b100_inst: b100.inst }); }
+  async function loadB100() {
+    const card = document.getElementById('card-b100');
+    V2.setLoading(card, true);
+    const q = new URLSearchParams({ metric: st.metric, mode: b100.mode });
+    if (b100.base) q.set('base', b100.base);
+    if (b100.inst.length) q.set('institutions', b100.inst.join(','));
+    try {
+      let r;
+      try { r = await V2.fetchJSON('/api/v2/evolution/base100?' + q); }
+      catch (e) {
+        // Data-base guardada que não existe para esta métrica: volta ao padrão.
+        if (!b100.base) throw e;
+        b100.base = null; q.delete('base');
+        r = await V2.fetchJSON('/api/v2/evolution/base100?' + q);
+      }
+      bd = r;
+      if (bd.unavailable && bd.unavailable.length || !bd.points.length) { card.innerHTML = V2.errorBox('Sem dados desta métrica para calcular o índice.'); return; }
+      b100.base = bd.base;
+      saveB100();
+      renderB100();
+    } catch (e) {
+      card.innerHTML = V2.errorBox(e.message);
+    } finally {
+      V2.setLoading(card, false);
+    }
+  }
+  const hundredLine = {
+    id: 'hundredLine',
+    beforeDatasetsDraw(ch) {
+      const y = ch.scales.y.getPixelForValue(100), ctx = ch.ctx;
+      ctx.save();
+      ctx.strokeStyle = css('--text-2'); ctx.setLineDash([4, 3]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(ch.chartArea.left, y); ctx.lineTo(ch.chartArea.right, y); ctx.stroke();
+      ctx.restore();
+    },
+  };
+  function renderB100() {
+    const el = document.getElementById('card-b100');
+    const P = bd.points, b = P.indexOf(bd.base), L = P.length - 1;
+    const pts = P.slice(b);
+    const groups = bd.groups.map(g => Object.assign({}, g, { on: !b100.off.includes(g.key), color: b100Color(g.key) }));
+    // Instituição avulsa: cor do grupo dela, tracejada (como as linhas da aba: cor = grupo, traço diferencia).
+    const insts = bd.institutions.map((x, k) => Object.assign({}, x, { label: x.name, color: V2.groupColor(x.group), dash: DASHES[1 + k % (DASHES.length - 1)] }));
+    const last = x => x.index[L];
+    const r0 = v => v == null ? '—' : V2.fmtInt(v);
+    // Frase: o grupo que mais cresceu, o ecossistema e o que menos cresceu; depois as instituições.
+    const eco = groups[0], others = groups.slice(1).filter(g => last(g) != null).sort((a, c) => last(c) - last(a));
+    const verb = v => v >= 300 ? 'mais que triplicaram' : v >= 200 ? 'mais que dobraram' : v >= 180 ? 'quase dobraram' : v >= 150 ? 'cresceram mais da metade' :
+      v >= 105 ? 'cresceram' : v >= 95 ? 'ficaram estáveis' : 'caíram';
+    const okInst = insts.filter(x => last(x) != null);
+    const take = last(eco) == null || !others.length ? 'Sem base para comparar nesta data.' :
+      'Desde ' + monthLong(bd.base) + ', ' + others[0].label + ' ' + verb(last(others[0])) + ' (índice ' + r0(last(others[0])) + '), contra ' + r0(last(eco)) +
+      ' do ecossistema. ' + others[others.length - 1].label + ' cresceu menos: ' + r0(last(others[others.length - 1])) + '.' +
+      (okInst.length ? ' Instituições escolhidas: ' + okInst.map(x => x.name + ' ' + r0(last(x))).join(', ') + '.' : '');
+    const noun = NOUN[st.metric] + (st.metric === 'api' && isPc() ? ' (o índice usa o total em 30 dias, não a escala por consentimento)' : '') +
+      (byTx() ? ' · por receptor (o índice não segue "Evolução por transmissor")' : '');
+    const opts = P.slice(0, L).slice().reverse().map(m => '<option value="' + m + '"' + (m === bd.base ? ' selected' : '') + '>' + V2.fmtMonth(m) + '</option>').join('');
+    const chips = groups.map(g => '<button type="button" class="v2-chip b100-chip" data-b100-group="' + g.key + '" aria-pressed="' + g.on + '">' +
+      '<span class="v2-swatch" style="background:' + g.color + '"></span>' + V2.esc(g.label) + '</button>').join('');
+    const instChips = insts.map(x => '<span class="v2-chip-tag"><span class="v2-chip-name">' + V2.esc(x.name) + '</span>' +
+      '<button type="button" data-b100-drop="' + x.uuid + '" aria-label="Remover ' + V2.esc(x.name) + '">×</button></span>').join('');
+    const keyMark = (color, dash) => '<i style="border-top-style:' + (dash ? 'dashed' : 'solid') + ';border-top-color:' + color + '"></i>';
+    const rows = groups.map(g => '<div class="b100-row"><span class="b100-key">' + keyMark(g.color, false) + V2.esc(g.label) + '</span>' +
+        '<span class="r">' + V2.fmtCompact(g.base_value) + '</span><span class="r">' + V2.fmtCompact(g.last_value) + '</span>' +
+        '<span class="r"><b>' + r0(last(g)) + '</b></span><span class="r v2-muted">' + g.n_base + ' → ' + g.n_last + '</span></div>').join('') +
+      insts.map(x => '<div class="b100-row"><span class="b100-key">' + keyMark(x.color, true) + V2.esc(x.name) + '</span>' +
+        '<span class="r">' + V2.fmtCompact(x.base_value) + '</span><span class="r">' + V2.fmtCompact(x.last_value) + '</span>' +
+        '<span class="r"><b>' + (x.below_floor ? '<span class="v2-muted" style="font-weight:400" title="Menos de ' + floorTxt + ' na data-base">&lt; ' + floorTxt + '</span>' : r0(last(x))) + '</b></span>' +
+        '<span class="r v2-muted">' + V2.esc(V2.groupLabel(x.group)) + '</span></div>').join('');
+    const below = insts.some(x => x.below_floor);
+    const floorTxt = V2.fmtInt(bd.floor >= 1000 ? bd.floor / 1000 : bd.floor) + (bd.floor >= 1000 ? ' mil' : '');
+    el.innerHTML =
+      '<div class="v2-card-head"><div><h2>Crescimento desde ' + monthLong(bd.base) + ' · base 100</h2><span class="v2-sub">' + V2.esc(noun) +
+        ' · índice = valor do mês ÷ valor em ' + monthLong(bd.base) + ' × 100</span></div>' +
+        '<div class="v2-card-actions"><button type="button" class="v2-icon-btn" id="b100-slide" aria-label="Copiar como imagem (slide)">' + V2.icon('image') + '</button>' +
+        '<button type="button" class="v2-icon-btn" id="b100-csv" aria-label="Baixar para Excel (CSV)" title="Baixar para Excel (CSV)">' + V2.icon('download') + '</button></div></div>' +
+      '<div class="b100-controls v2-noexport">' +
+        '<label class="v2-field"><span class="v2-label">Data-base</span><select class="v2-select" id="b100-base">' + opts + '</select></label>' +
+        '<fieldset class="v2-field"><legend>Instituições</legend>' + seg('b100mode', { all: 'Todas', cohort: 'Só as que já existiam na data-base' }, b100.mode) + '</fieldset>' +
+        '<fieldset class="v2-field"><legend>Grupos</legend><div class="v2-chips">' + chips + '</div></fieldset>' +
+        '<fieldset class="v2-field"><legend>Instituições avulsas</legend><div class="v2-chips">' + instChips +
+          '<button type="button" class="v2-chip-add" id="b100-add">+ Adicionar instituição</button></div></fieldset>' +
+      '</div>' +
+      '<div id="b100-take"><p style="margin:0;font-size:var(--text-body-lg)">' + V2.esc(take) + '</p></div>' +
+      '<div class="b100-body"><div id="b100-chartwrap" class="b100-chartwrap"><div class="b100-chart in-chart"><canvas id="b100-chart" aria-label="' + V2.esc('Índice base 100 desde ' + monthLong(bd.base) + ': ' +
+        groups.filter(g => g.on).concat(okInst).map(x => (x.label || x.name) + ' ' + r0(last(x))).join('; ')) + '"></canvas></div></div>' +
+        '<div id="b100-table"><div class="b100-row head"><span>Grupo ou instituição</span><span class="r">Total em ' + monthLong(bd.base) + '</span><span class="r">Total em ' +
+          monthLong(bd.last) + '</span><span class="r">Índice</span><span class="r">Instit.</span></div>' + rows +
+          '<p class="v2-small v2-muted" style="margin:var(--sp-2) 0 0">Totais em ' + V2.esc(NOUN[st.metric]) + ', no início e no fim do período. ' +
+          'Instit. = quantas instituições o grupo tinha na data-base → no último mês; nas avulsas, o grupo.' +
+          (below ? ' Instituição com menos de ' + floorTxt + ' na data-base fica fora do gráfico: escolha uma data-base mais recente.' : '') + '</p></div></div>' +
+      '<div class="v2-card-foot"><span>' + (b100.mode === 'all'
+        ? 'Todas: cada mês soma as instituições que existem nele, inclusive as que entraram depois da data-base'
+        : 'Só as que já existiam: cada grupo soma só as instituições com dado na data-base') +
+        ' · valor da última semana com dado de cada instituição no mês' + (st.metric === 'api' ? ' · chamadas das últimas 4 semanas normalizadas para 30 dias' : '') +
+        '</span><span>Fonte: dashboard Open Finance Brasil</span></div>';
+    const narrow = el.clientWidth < 720;
+    const datasets = groups.filter(g => g.on).map(g => ({ label: g.label, endText: r0(last(g)), data: g.index.slice(b), borderColor: g.color, backgroundColor: g.color,
+        borderWidth: g.key === 'eco' ? 3.5 : 2.5, borderDash: [], pointRadius: 0, pointHoverRadius: 4, tension: 0.2, spanGaps: false }))
+      .concat(insts.filter(x => !x.below_floor).map(x => ({ label: x.name, endText: r0(last(x)), data: x.index.slice(b), borderColor: x.color, backgroundColor: x.color,
+        borderWidth: 2, borderDash: x.dash, pointRadius: 0, pointHoverRadius: 4, tension: 0.2, spanGaps: false })));
+    // A mesma configuração serve à tela e ao slide (que redesenha o gráfico no tamanho da célula).
+    b100Config = extra => ({
+      type: 'line', data: { labels: pts.map(fmtPoint), datasets: datasets.map(x => Object.assign({}, x)) }, plugins: [hundredLine, endLabels],
+      options: Object.assign({ maintainAspectRatio: false, animation: false, layout: { padding: { right: narrow ? 120 : 150 } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { label: c => c.dataset.label + ': ' + (c.parsed.y == null ? '—' : V2.fmtInt(c.parsed.y)) } } },
+        scales: { x: { grid: { display: false }, ticks: { color: css('--text-2'), maxTicksLimit: narrow ? 5 : 10 } },
+                  y: { grid: { color: css('--divider') }, ticks: { color: css('--text-2'), callback: v => V2.fmtInt(v) } } } }, extra || {}),
+    });
+    if (bchart) bchart.destroy();
+    bchart = new Chart(document.getElementById('b100-chart'), b100Config());
+  }
+  /** Planilha do bloco (abre no Excel: ; e vírgula decimal): resumo da tabela e a série mensal de cada item. */
+  function exportB100() {
+    if (!bd || !bd.points.length) return;
+    const b = bd.points.indexOf(bd.base), L = bd.points.length - 1;
+    const items = bd.groups.filter(g => !b100.off.includes(g.key)).map(g => ({ name: g.label, kind: 'Grupo', x: g }))
+      .concat(bd.institutions.map(x => ({ name: x.name, kind: 'Instituição · ' + V2.groupLabel(x.group), x })));
+    const idx = v => v == null ? null : Math.round(v * 10) / 10;
+    const rows = items.map(it => ({ sec: 'Resumo', name: it.name, kind: it.kind, m: bd.base + ' → ' + bd.last,
+      v0: it.x.base_value, v1: it.x.last_value, i: idx(it.x.index[L]),
+      n: it.x.n_base != null ? it.x.n_base + ' → ' + it.x.n_last : (it.x.below_floor ? 'abaixo do piso' : '') }));
+    items.forEach(it => bd.points.slice(b).forEach((pt, k) => rows.push({ sec: 'Série mensal', name: it.name, kind: it.kind, m: pt,
+      v1: it.x.values[b + k], i: idx(it.x.index[b + k]) })));
+    V2.exportCSV('opf-base100-' + st.metric + '-desde-' + bd.base + (b100.mode === 'cohort' ? '-so-existentes' : '') + '.csv', [
+      { label: 'Seção', value: r => r.sec }, { label: 'Item', value: r => r.name }, { label: 'Tipo', value: r => r.kind },
+      { label: 'Mês', value: r => r.m }, { label: 'Total na data-base (' + bd.base + ')', value: r => r.v0 },
+      { label: 'Total no mês', value: r => r.v1 }, { label: 'Índice (' + bd.base + ' = 100)', value: r => r.i },
+      { label: 'Instituições / observação', value: r => r.n },
+    ], rows);
+  }
+  /** Imagem 1600×900 do bloco no formato de slide: frase em cima, gráfico redesenhado no tamanho da célula e a tabela ao lado. */
+  function slideB100() {
+    if (!bd || !b100Config) return;
+    const chart = (w, h) => {
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      const c = new Chart(cv, b100Config({ responsive: false, devicePixelRatio: 2, layout: { padding: { right: 170 } } }));
+      const url = cv.toDataURL('image/png');
+      c.destroy();
+      return url;
+    };
+    const el = id => document.getElementById(id);
+    V2.exportSlide({
+      subtitle: NOUN[st.metric] + ' · ' + (b100.mode === 'all' ? 'todas as instituições' : 'só as que já existiam na data-base'),
+      title: document.querySelector('#card-b100 h2').textContent,
+      note: 'Índice = valor do mês ÷ valor na data-base × 100 · valor da última semana com dado de cada instituição no mês',
+      filename: 'opf-base100-' + st.metric + '-desde-' + bd.base + '-' + bd.last + '.png',
+      rows: [
+        { weight: 0, cells: [{ el: el('b100-take') }] },
+        { weight: 1, cells: [{ el: el('b100-chartwrap'), chart, weight: 3 }, { el: el('b100-table'), weight: 2 }] },
+      ],
+    }).catch(e => alert(e.message));
+  }
+  document.getElementById('card-b100').addEventListener('click', ev => {
+    if (ev.target.closest('#b100-csv')) { exportB100(); return; }
+    if (ev.target.closest('#b100-slide')) { slideB100(); return; }
+    const segBtn = ev.target.closest('[data-seg="b100mode"] button');
+    if (segBtn) { b100.mode = segBtn.dataset.v; loadB100(); return; }
+    const g = ev.target.closest('[data-b100-group]');
+    if (g) {
+      const k = g.dataset.b100Group;
+      b100.off = b100.off.includes(k) ? b100.off.filter(x => x !== k) : b100.off.concat(k);
+      saveB100(); renderB100(); return;
+    }
+    const drop = ev.target.closest('[data-b100-drop]');
+    if (drop) { b100.inst = b100.inst.filter(u => u !== drop.dataset.b100Drop); loadB100(); return; }
+    const add = ev.target.closest('#b100-add');
+    if (add) {
+      V2.openInstitutionPicker(add, u => { if (b100.inst.length < 5 && !b100.inst.includes(u)) { b100.inst = b100.inst.concat(u); loadB100(); } },
+        b100.inst, b100.inst.length >= 5 ? { note: 'Limite de 5 instituições: remova uma para adicionar outra.', list: [] } : {});
+    }
+  });
+  document.getElementById('card-b100').addEventListener('change', ev => {
+    if (ev.target.id === 'b100-base') { b100.base = ev.target.value; loadB100(); }
+  });
+
   // ── Exportação ───────────────────────────────────────────────────────────
   document.querySelector('.v2-main').addEventListener('click', ev => {
     const b = ev.target.closest('#card-lines [data-seg] button');
@@ -421,6 +633,11 @@
     d.share_changes.forEach(r => rows.push({ s: 'Ganho/perda de participação (pp)', i: r.name, sh: r.share, pp: r.pp, g: V2.fmtGrowth(r.growth) }));
     d.quarterly_pace.forEach(r => rows.push({ s: 'Ritmo trimestral', i: r.name, prev: r.prev_quarter, last: r.last_quarter,
                                               g: { accelerating: 'Acelerando', decelerating: 'Desacelerando', stable: 'Estável' }[r.status] }));
+    if (bd && bd.points.length) {
+      const sec = 'Base 100 desde ' + bd.base + (bd.mode === 'cohort' ? ' (só as que já existiam)' : '');
+      bd.groups.concat(bd.institutions).forEach(x => bd.points.forEach((pt, i) =>
+        rows.push({ s: sec, i: x.label || x.name, p: pt, v: x.values[i], g: x.index[i] == null ? null : String(Math.round(x.index[i] * 10) / 10).replace('.', ',') })));
+    }
     const p = x => x == null ? null : Math.round(x * 10000) / 100;
     V2.exportCSV('opf-evolucao-' + st.metric + (isPc() ? '-por-consentimento' : '') + (byTx() ? '-transmissores' : '') + '-' + d.week + '.csv', [
       { label: 'Seção', value: r => r.s }, { label: 'Item', value: r => r.i }, { label: 'Ponto', value: r => r.p },
@@ -432,10 +649,11 @@
   }
 
   // ── Boot ─────────────────────────────────────────────────────────────────
-  V2.onThemeChange(() => { if (d) { renderFilterbar(); render(); } });
+  V2.onThemeChange(() => { if (d) { renderFilterbar(); render(); } if (bd && bd.points.length) renderB100(); });
   V2.initShell('evolucao').then(() => {
     const known = new Set(V2.meta.institutions.map(i => i.uuid));
     st.institutions = st.institutions.filter(u => known.has(u));
+    b100.inst = b100.inst.filter(u => known.has(u));
     load();
   }).catch(e => { document.getElementById('title').innerHTML = V2.errorBox(e.message); });
 })();

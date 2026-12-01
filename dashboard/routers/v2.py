@@ -748,6 +748,38 @@ def institution_endpoints(
     return _clean(out)
 
 
+# ── /evolution/base100 ────────────────────────────────────────────────────────
+# Crescimento desde uma data-base, em índice 100 (feature 020). Contrato:
+# specs/020-evolucao-base100/contracts/base100-api.md
+
+_BASE100_MODES = ("all", "cohort")
+
+
+@router.get("/evolution/base100")
+def evolution_base100(
+    metric:       str = Query("unique_pf"),
+    base:         Optional[str] = Query(None),
+    mode:         str = Query("all"),
+    institutions: Optional[str] = Query(None),
+) -> dict:
+    metric = _choice(metric, M.METRICS, "metric")
+    mode = _choice(mode, _BASE100_MODES, "mode")
+    picks = list(dict.fromkeys(_list(institutions)))
+    if len(picks) > M.BASE100_MAX_INSTITUTIONS:
+        raise HTTPException(422, detail=f"Escolha até {M.BASE100_MAX_INSTITUTIONS} instituições.")
+    if base is not None and not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", base):
+        raise HTTPException(422, detail="Mês inválido em 'base': use AAAA-MM.")
+    empty = {"metric": metric, "mode": mode, "points": [], "base": None, "last": None,
+             "floor": M.BASE100_FLOOR[metric], "groups": [], "institutions": []}
+    try:
+        out = M.base100(metric, base, mode, picks)
+    except M.TableMissing:
+        return _clean({**empty, "unavailable": ["data"]})
+    except ValueError as e:
+        raise HTTPException(422, detail=str(e))
+    return _clean({**empty, **out, "unavailable": []})
+
+
 # ── /evolution ────────────────────────────────────────────────────────────────
 # Aba "Como evolui?": tendência do período (research.md, Decisão 8). Fluxos de API
 # em 30 dias pelas últimas 4 semanas, como na aba 4; contagens como estão.
