@@ -1,0 +1,71 @@
+caminho,api,endpoint_id,endpoint
+/accounts/accounts,accounts,37,Lista de Contas
+/accounts/accounts/{accountid},accounts,38,Identificação da Conta
+/accounts/accounts/{accountid}/balances,accounts,39,Saldos da Conta
+/accounts/accounts/{accountid}/transactions,accounts,40,Transações da Conta
+/accounts/accounts/{accountid}/transactions-current,accounts,41,Transações recentes da Conta
+/accounts/accounts/{accountid}/overdraft-limits,accounts,42,Limites da Conta
+/accounts/accounts/{accountid}/reserved-balances,accounts,1001,Saldos reservados da Conta
+/credit-cards-accounts/accounts,credit-cards-accounts,30,Lista de cartões de crédito
+/credit-cards-accounts/accounts/{creditcardaccountid},credit-cards-accounts,31,Identificação de cartão de crédito
+/credit-cards-accounts/accounts/{creditcardaccountid}/limits,credit-cards-accounts,32,Limites de cartão de crédito
+/credit-cards-accounts/accounts/{creditcardaccountid}/transactions,credit-cards-accounts,33,Transações de cartão de crédito
+/credit-cards-accounts/accounts/{creditcardaccountid}/transactions-current,credit-cards-accounts,34,Transações recentes de cartão de crédito
+/credit-cards-accounts/accounts/{creditcardaccountid}/bills,credit-cards-accounts,35,Fatura de Cartão de Crédito
+/credit-cards-accounts/accounts/{creditcardaccountid}/bills/{billid}/transactions,credit-cards-accounts,36,Transações de cartão de crédito por fatura
+/loans/contracts,loans,43,Empréstimos
+/loans/contracts/{contractid},loans,44,Identificação do Contrato
+/loans/contracts/{contractid}/warranties,loans,45,Garantias do Contrato
+/loans/contracts/{contractid}/payments,loans,46,Pagamentos do Contrato
+/loans/contracts/{contractid}/scheduled-instalments,loans,47,Parcelas do Contrato
+/financings/contracts,financings,48,Lista de financiamentos
+/financings/contracts/{contractid},financings,49,Identificação do Contrato
+/financings/contracts/{contractid}/warranties,financings,50,Garantias do Contrato
+/financings/contracts/{contractid}/payments,financings,51,Pagamentos do Contrato
+/financings/contracts/{contractid}/scheduled-instalments,financings,52,Parcelas do Contrato
+/unarranged-accounts-overdraft/contracts,unarranged-accounts-overdraft,53,Adiantamento a Depositantes
+/unarranged-accounts-overdraft/contracts/{contractid},unarranged-accounts-overdraft,54,Contrato
+/unarranged-accounts-overdraft/contracts/{contractid}/warranties,unarranged-accounts-overdraft,55,Garantias do Contrato
+/unarranged-accounts-overdraft/contracts/{contractid}/payments,unarranged-accounts-overdraft,56,Pagamentos do Contrato
+/unarranged-accounts-overdraft/contracts/{contractid}/scheduled-instalments,unarranged-accounts-overdraft,57,Parcelas do Contrato
+/invoice-financings/contracts,invoice-financings,58,Lista de Contratos
+/invoice-financings/contracts/{contractid},invoice-financings,59,Identificação do Contrato
+/invoice-financings/contracts/{contractid}/warranties,invoice-financings,60,Garantias do Contrato
+/invoice-financings/contracts/{contractid}/payments,invoice-financings,61,Pagamentos do Contrato
+/invoice-financings/contracts/{contractid}/scheduled-instalments,invoice-financings,62,Parcelas do Contrato
+/credit-fixed-incomes/investments,credit-fixed-incomes,82,Lista de Investimentos
+/credit-fixed-incomes/investments/{investmentid},credit-fixed-incomes,83,Identificação do Investimento
+/credit-fixed-incomes/investments/{investmentid}/balances,credit-fixed-incomes,84,Saldos
+/credit-fixed-incomes/investments/{investmentid}/transactions,credit-fixed-incomes,85,Transações
+/credit-fixed-incomes/investments/{investmentid}/transactions-current,credit-fixed-incomes,86,Transações recentes
+/bank-fixed-incomes/investments,bank-fixed-incomes,87,Lista de Investimentos
+/bank-fixed-incomes/investments/{investmentid},bank-fixed-incomes,88,Identificação do Investimento
+/bank-fixed-incomes/investments/{investmentid}/balances,bank-fixed-incomes,89,Saldos
+/bank-fixed-incomes/investments/{investmentid}/transactions,bank-fixed-incomes,90,Transações
+/bank-fixed-incomes/investments/{investmentid}/transactions-current,bank-fixed-incomes,91,Transações recentes
+/variable-incomes/investments,variable-incomes,92,Lista de Investimentos
+/variable-incomes/investments/{investmentid},variable-incomes,93,Identificação do Investimento
+/variable-incomes/investments/{investmentid}/balances,variable-incomes,94,Saldos
+/variable-incomes/investments/{investmentid}/transactions,variable-incomes,95,Transações
+/variable-incomes/investments/{investmentid}/transactions-current,variable-incomes,96,Transações recentes
+/treasure-titles/investments,treasure-titles,98,Lista de Investimentos
+/treasure-titles/investments/{investmentid},treasure-titles,99,Identificação do Investimento
+/treasure-titles/investments/{investmentid}/balances,treasure-titles,100,Saldos
+/treasure-titles/investments/{investmentid}/transactions,treasure-titles,101,Transações
+/treasure-titles/investments/{investmentid}/transactions-current,treasure-titles,102,Transações recentes
+/funds/investments,funds,103,Lista de Investimentos
+/funds/investments/{investmentid},funds,104,Identificação do Investimento
+/funds/investments/{investmentid}/balances,funds,105,Saldos
+/funds/investments/{investmentid}/transactions,funds,106,Transações
+/funds/investments/{investmentid}/transactions-current,funds,107,Transações recentes
+/variable-incomes/broker-notes/{brokernoteid},variable-incomes,97,Detalhes da nota de negociação
+/exchanges/operations,exchanges,108,Lista de produtos
+/exchanges/operations/{operationid},exchanges,109,Identificação do produto
+/exchanges/operations/{operationid}/events,exchanges,110,Eventos
+/resources/resources,resources,23,Obtém a lista de recursos consentidos pelo cliente
+/customers/personal/identifications,customers,24,Identificação pessoa natural
+/customers/business/identifications,customers,25,Identificação pessoa jurídica
+/customers/personal/qualifications,customers,26,Qualificação pessoa natural
+/customers/business/qualifications,customers,27,Qualificação pessoa jurídica
+/customers/personal/financial-relations,customers,28,Relacionamento pessoa natural
+/customers/business/financial-relations,customers,29,Relacionamento pessoa jurídica

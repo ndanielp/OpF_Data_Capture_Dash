@@ -1,0 +1,20 @@
+# Docker Compose para uso LOCAL apenas (painel 2.0 contra o banco do loader-portal).
+# Produção é via Cloud Run + deploy.sh (não usa este arquivo).
+#
+# Sem GCS_BUCKET no .env, o entrypoint usa o DB montado em /app/data.
+# Com GCS_BUCKET setado, o entrypoint baixa do bucket e sobrescreve o mount —
+# evite isso em dev para não corromper o banco do loader-portal.
+
+services:
+  dashboard-portal:
+    build: .
+    container_name: opf_dashboard_portal
+    ports:
+      - "8010:8000"
+    volumes:
+      - ../loader-portal/data:/app/data:ro   # banco da versão 2.0
+      - ./logs:/app/logs
+      - ./credentials:/app/credentials
+    env_file:
+      - .env
+    restart: unless-stopped

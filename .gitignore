@@ -17,3 +17,9 @@ dashboard/logs/
 # Spec Kit / Claude Code — estado local (por máquina, não por projeto)
 .specify/feature.json
 .claude/settings.local.json
+
+# Versão 2.0 (portal novo)
+loader-portal/data/
+loader-portal/logs/
+dashboard-portal/data/
+dashboard-portal/logs/

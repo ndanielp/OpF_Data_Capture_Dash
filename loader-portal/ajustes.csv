@@ -1,0 +1,14 @@
+conglomerado_uuid,conglomerado,papel,semana_inicial,semana_final,decisao,motivo
+18a5f8fd-836e-4a7f-8db3-32d0c98da989,99PAY INSTITUICAO DE PAGAMENTO S.A.,server,2026-10-16,2026-11-27,lacuna,"muito abaixo da base antiga, subindo aos poucos (chega a 33%) (aprovado em 2026-12-22)"
+1e6aeb44-8b00-5e2a-bcf7-e3db7f3b7e6f,BANCO MASTER S/A,server,2026-10-09,2026-11-27,lacuna,valor residual no portal novo; a base antiga segue normal (aprovado em 2026-12-22)
+a72a6d4f-79be-5362-afb6-f8d9c9c39cf5,BRADESCO,server,2026-11-20,2026-11-27,lacuna,muito abaixo da base antiga (no máximo 4%) (aprovado em 2026-12-22)
+0fdc39da-a699-4f85-90cc-936c7b872791,CUMBUCA INSTITUICAO DE PAGAMENTO LTDA,client,2026-10-30,2026-10-30,lacuna,valor residual no portal novo; a base antiga segue normal (aprovado em 2026-12-22)
+24651a57-42bc-4d94-88cd-8cacf03f8c49,PLUGGY BRASIL INSTITUICAO DE PAGAMENTO LTDA,client,2026-10-23,2026-11-27,lacuna,"muito abaixo da base antiga, subindo aos poucos (chega a 2%) (aprovado em 2026-12-22)"
+96748716-9b96-448c-a2b7-2abf9762af8e,SHOPEE,client,2026-10-09,2026-10-09,lacuna,valor residual no portal novo; a base antiga segue normal (aprovado em 2026-12-22)
+96748716-9b96-448c-a2b7-2abf9762af8e,SHOPEE,client,2026-10-23,2026-11-06,lacuna,valor residual no portal novo; a base antiga segue normal (aprovado em 2026-12-22)
+96748716-9b96-448c-a2b7-2abf9762af8e,SHOPEE,server,2026-10-09,2026-11-13,lacuna,valor residual no portal novo; a base antiga segue normal (aprovado em 2026-12-22)
+a3cec8d6-65b1-529d-bac5-9892d0c4efa3,STONE,server,2026-10-09,2026-11-06,lacuna,"nível abaixo da base antiga, corrigido depois pelo próprio portal novo (aprovado em 2026-12-22)"
+b6e68e03-c85d-54e8-8649-6e9bf9bb5dd8,BANCO AGIBANK,client,2026-11-06,2026-11-27,manter,a base antiga mostra o mesmo nível (aprovado em 2026-12-22)
+b6e68e03-c85d-54e8-8649-6e9bf9bb5dd8,BANCO AGIBANK,server,2026-11-06,2026-11-27,manter,a base antiga mostra o mesmo nível (aprovado em 2026-12-22)
+c4bc3d73-a6a8-4376-ae28-8fbfa431916b,BANCO CSF S/A,client,2026-10-09,2026-11-27,manter,o portal novo traz mais dados que a base antiga; degrau no corte (aprovado em 2026-12-22)
+0add85e7-086c-41d0-bd35-a3641d7acc36,LINA INSTITUICAO DE PAGAMENTO S.A,client,2026-10-09,2026-11-27,manter,o portal novo traz mais dados que a base antiga; degrau no corte (aprovado em 2026-12-22)

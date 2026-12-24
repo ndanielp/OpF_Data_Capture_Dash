@@ -1,6 +1,25 @@
 <!--
 SYNC IMPACT REPORT
 ==================
+Version change: 2.1.0 → 2.2.0
+Bump type: MINOR — a second, independent version of the system (feature 021) is allowed next to
+the current one. Rules for `data-loader/` and `dashboard/` are unchanged.
+
+Modified principles:
+  Principle IV: hierarchical probing applies only to `data-loader/`; `loader-portal/` keeps every
+    downloaded edition, validates it and writes in one transaction; it publishes a reduced DB.
+  Principle V: two versions, each with one loader and one dashboard; no shared DB, bucket or service.
+  Principle VI §6.8: version badge, source-change mark and warnings in version 2.0.
+  Stack: Playwright applies only to `data-loader/`.
+    Why: the old portal will be shut down; the product owner asked to keep the current version
+    untouched and clone it into a version fed by the new portal's monthly files.
+    Decided by the product owner on 2026-12-22.
+
+Templates reviewed: no template change.
+Follow-up TODOs: none.
+
+Previous report (2.0.0 → 2.1.0)
+-------------------------------
 Version change: 2.0.0 → 2.1.0
 Bump type: MINOR — Shell v2 gains a subject selector and a second set of tabs (Principle VI §6.8);
 Principle III names the payment colors.
@@ -251,14 +270,18 @@ model and erode trust in the data.
   (receptor → transmitter → api → combo) MUST be preserved. Any new
   collection path MUST implement the same three-level pruning before the full
   `fetch_api_combo()` call. Skipping pruning levels requires explicit
-  justification documented in the PR.
+  justification documented in the PR. This applies to loaders that query the portal by
+  combination (`data-loader/`). `loader-portal/` reads ready-made monthly files: it MUST keep
+  every downloaded edition, validate it before writing, and update the data in a single
+  transaction.
 - **Parallel workers**: The default `DEFAULT_WORKERS=4` (configurable via
   `.env`) MUST not be exceeded without measuring GCS/OpF API rate-limit impact.
   Worker count changes MUST be tested with `python main.py status` output
   before merging.
 - **DB sync**: `sync_to_gcs.py` MUST complete in under 30 seconds for the
   current DB size. If the DB exceeds 200 MB, a compaction/archival strategy
-  MUST be proposed before continuing to upload the full file.
+  MUST be proposed before continuing to upload the full file. `loader-portal/` MUST publish
+  a reduced DB without the raw call tables, unless the export is turned on for that deploy.
 
 **Rationale**: Cloud Run cold-start downloads the DB from GCS on each new
 instance. Slow queries compound the cold-start penalty and degrade perceived
@@ -266,8 +289,16 @@ dashboard responsiveness.
 
 ### V. Implementation Paradigm
 
-The system is composed of exactly two independent components; this boundary is
-NON-NEGOTIABLE:
+The system has two independent versions, each with exactly one loader and one dashboard: the
+current one (`data-loader/` + `dashboard/`, DB `consents.db`) and version 2.0
+(`loader-portal/` + `dashboard-portal/`, DB `opf_portal.db`). This boundary is NON-NEGOTIABLE:
+
+- No component imports code from another. One version MUST NOT read or write the other's DB,
+  bucket or service. The only exception is the initial migration, which reads `consents.db`
+  in read-only mode.
+- The rules below are written for the current version and apply equally to the matching
+  component of version 2.0 (which has no Playwright session, and whose DB path variable is
+  `OPF_PORTAL_DB_PATH`).
 
 - **data-loader/** — runs locally (or scheduled via Task Scheduler / cron).
   Owns: Playwright browser session, OpFSession HTTP layer, SQLite writes,
@@ -344,6 +375,9 @@ Canonical reference: `specs/011-dashboard-v2/contracts/v2-ui-shell.md`.
   blocks in the same frame; text never shrinks below the minimum (lists are cut with "+N").
   `/v2/exportar` is exempt from the filter-bar button: its export button lives in the
   "Resumo" card (a fixed bottom bar below 720 px), and it needs an access code.
+- **Version 2.0** (`dashboard-portal/`): the header carries the badge "Versão 2.0 · portal
+  novo". Charts that span the source change show the cut mark, and comparisons that cross it
+  carry a warning.
 - **Loading/errors**: visible loading state per card and human-readable error
   messages, as in Principle III.
 
@@ -363,7 +397,7 @@ require a constitution amendment:
 | Layer | Constraint |
 |---|---|
 | Language | Python 3.11+ (both components) |
-| Browser automation | Playwright + Chromium only |
+| Browser automation | Playwright + Chromium only (`data-loader/` only) |
 | Database | SQLite via `sqlite3` stdlib — no PostgreSQL, no external DB |
 | Cloud storage | Google Cloud Storage (`google-cloud-storage` SDK) |
 | Deployment | Google Cloud Run (dashboard only) |
@@ -417,4 +451,4 @@ optional even for "small" changes.
 **Runtime guidance**: See `CLAUDE.md` at the repository root for agent-specific
 development guidance (commands, architecture diagrams, SQL schema reference).
 
-**Version**: 2.1.0 | **Ratified**: 2026-05-18 | **Last Amended**: 2026-11-20
+**Version**: 2.2.0 | **Ratified**: 2026-05-18 | **Last Amended**: 2026-12-22

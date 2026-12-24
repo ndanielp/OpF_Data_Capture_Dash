@@ -184,6 +184,20 @@ The header carries a "Dados | Pagamentos" selector (Constitution §6.8 v2.1.0). 
 - Month, scope and any institution (feature 019, `specs/019-pagamentos-polish/`): every payments tab has a month selector ("Últimas 4 semanas" only in Quem lidera?); bars are buttons (hover/focus tooltip, click picks the month) and failure lines have points and a per-month tooltip. The "recorte" is by inclusion: "todas" or chips added with "+ Adicionar" (any institution, search sorted by the month's volume); with picks on a side, that side's "Outras" leaves the sums. Month and picks are shared across tabs in `opf:v2:filters` (`pay_month`, `pay_r`, `pay_c`) and mirrored in the URL (`?month=&r=&c=`; the institution tab keeps its counterparts in `?cp=`). API params: `/ranking?month=`, `/flows?rows=&cols=` (≤ 12, "Outras" carries `others_count`), `/institution/{uuid}?counterparts=`, `/changes?month=` (+ `months` counts); `/meta` institutions carry `volume` per role and month. Image export keeps `button[data-keep]` (matrix cells, bars).
 - Tests: `dashboard/tests/test_payments.py` (synthetic DB `tests/pay_fixtures.py`), `data-loader/tests/test_payment_weekly.py`.
 
+### Versão 2.0 — portal novo (feature 021)
+
+Two independent versions live side by side; **no component imports code from the other** (Constitution v2.2.0). `data-loader/` + `dashboard/` = current version, untouched. `loader-portal/` + `dashboard-portal/` = version 2.0, fed only by the monthly files of dados.openfinancebrasil.org.br. Spec: `specs/021-portal-novo-v2/`.
+
+- **Cut**: weeks before `2026-10-09` come from a clone of the current DB (`source='antigo'`), later ones from the portal (`source='portal'`). Payments subject is frozen on the old source through 27/11/2026.
+- **Loader** (`loader-portal/README.md`): `python main.py migrar|carregar|conferir|status|publicar`. DB: `loader-portal/data/opf_portal.db`. Human decisions live in versioned CSVs (`ajustes.csv`, `conglomerates.csv`, `institution_names.csv`, `endpoints.csv`); after editing one run `carregar --sem-baixar`.
+- **Level**: the panel works by conglomerate; `institution_consents` / `institution_requests` keep the institution. `endpoint_id = 0` is the API total in `institution_requests` / `api_requests` and the residual in `api_endpoint_weekly`.
+- **Success = 2xx**, everything else is error (422 included) in `api_receptor_weekly`; pairs (`api_status_weekly`) follow the file, where 422 is success. Active consents per receptor × transmitter ended on 27/11/2026: transmitters are shown by API calls.
+- **Reviewed gaps** (`reviewed_gaps`, decision `lacuna`) remove consents, never calls. 4-week windows, gap fills and trends never cross the cut (research R10-A); values that compare both sources carry `crosses_cut` and the "≠ fonte" sign (`V2.cut` in `shell.js`).
+- **Panel setup** (own venv, not the one in `dashboard/`): `cd dashboard-portal && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest pytest-asyncio httpx`.
+- **Panel**: `cd dashboard-portal && .venv/bin/uvicorn server:app --port 8010`; opens the DB read-only and refuses to start without the 2.0 DB (`OPF_PORTAL_DB_PATH` overrides; `OPF_DB_PATH` is ignored). Export has the extra table `inst` (calls as reported by each institution) and answers 404 when the DB has no raw tables.
+- **Deploy**: `dashboard-portal/deploy.sh --conferido-em AAAA-MM-DD` (`--dry-run`, `--with-export`; export is off by default) → service `opf-dashboard-portal`, bucket `opf-data-portal-us`; refuses the current version's names and never creates the bucket. Only on explicit request.
+- Tests: `loader-portal/tests/`, `dashboard-portal/tests/` (`test_cut.py` covers the cut).
+
 ## Key Configuration
 
 **`data-loader/config.py`**: `DB_PATH`, `LOG_DIR`, `DATA_DIR`, `META_CACHE_PATH` (API/endpoint discovery cache, 24h TTL), `DEFAULT_WORKERS=4`.
@@ -206,5 +220,5 @@ Omitting optional fields in `/api/api-requests` acts as "no filter" — used by 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at `specs/020-evolucao-base100/plan.md`.
+at `specs/021-portal-novo-v2/plan.md`.
 <!-- SPECKIT END -->
